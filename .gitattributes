@@ -1,0 +1,7 @@
+# Check out text files with LF on every OS. Prettier (endOfLine: "lf" default)
+# checks every package, so a CRLF checkout (core.autocrlf=true on Windows)
+# made `npm run format` fail on files that are LF in the repo.
+* text=auto eol=lf
+
+# Windows batch scripts keep their CRLF bytes as committed.
+*.bat -text
