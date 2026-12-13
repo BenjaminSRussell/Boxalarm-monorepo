@@ -110,6 +110,29 @@ describe('pushReceiptHandler', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['deptId', { deptId: 'NICHOLS#X', memberId: 'mbr-1' }],
+    ['memberId', { deptId: 'NICHOLS', memberId: 'mbr#1' }],
+  ])(
+    "returns 400 problem+json (not a thrown 500) when %s contains the '#' pk delimiter",
+    async (_field, ids) => {
+      const send = vi.fn();
+      vi.doMock('../eligibility/dynamoClient.js', () => ({
+        createDynamoClient: () => ({ send }),
+        readAlertingConfig: () => ({ tableName: 'alerting-table' }),
+      }));
+      const { handler } = await import('./pushReceiptHandler.js');
+      const result = (await handler(
+        buildEvent(
+          { 'x-push-provider-secret': 'shared-secret' },
+          { ...ids, token: 'tok-1', errorCode: 'BadDeviceToken' },
+        ),
+      )) as { statusCode: number };
+      expect(result.statusCode).toBe(400);
+      expect(send).not.toHaveBeenCalled();
+    },
+  );
+
   it('marks the PUSH entry invalid while preserving other channels, on a permanent invalid-token error (AC4)', async () => {
     const send = vi.fn().mockImplementation((command: { constructor: { name: string } }) => {
       if (command.constructor.name === 'GetCommand') {

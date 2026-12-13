@@ -1,7 +1,12 @@
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { APIGatewayProxyEventV2, APIGatewayProxyResultV2 } from 'aws-lambda';
 import { badRequestProblem } from '@boxalarm/authz';
-import { assertNoDelimiter, buildDeptScopedPk, toVerifiedDeptId } from '@boxalarm/dept-scope';
+import {
+  assertNoDelimiter,
+  buildDeptScopedPk,
+  toVerifiedDeptId,
+  type VerifiedDeptId,
+} from '@boxalarm/dept-scope';
 import { GetCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
 import { createDynamoClient, readAlertingConfig } from '../eligibility/dynamoClient.js';
@@ -149,8 +154,13 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
     return noopResponse(body.memberId);
   }
 
-  const deptId = toVerifiedDeptId({ deptId: body.deptId });
-  assertNoDelimiter(body.memberId, 'memberId');
+  let deptId: VerifiedDeptId;
+  try {
+    deptId = toVerifiedDeptId({ deptId: body.deptId });
+    assertNoDelimiter(body.memberId, 'memberId');
+  } catch (error) {
+    return badRequestProblem(traceId, error instanceof Error ? error.message : 'invalid body');
+  }
   const pk = buildDeptScopedPk(deptId, 'ELIGIBILITY');
   const sk = `MEMBER#${body.memberId}`;
   const client = createDynamoClient(process.env);
