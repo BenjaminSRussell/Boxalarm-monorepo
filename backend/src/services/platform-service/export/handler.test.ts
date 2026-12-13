@@ -201,6 +201,20 @@ describe('export handler', () => {
     expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('export.workerInvoke.failed'));
   });
 
+  it("returns 404 (not a 503 outage) for a GET on a malformed jobId containing '#'", async () => {
+    const { createHandler } = await import('./handler.js');
+    const send = vi.fn(() => Promise.resolve({}));
+    const handler = createHandler({ docClient: fakeDocClient(send) });
+
+    const result = (await handler(
+      buildEvent('GET /api/v1/platform/export/{jobId}', adminContext(), { jobId: 'job#1' }),
+      {} as never,
+      () => undefined,
+    )) as { statusCode: number };
+    expect(result.statusCode).toBe(404);
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('returns 404 for a GET on a jobId that does not exist for the caller deptId', async () => {
     const { createHandler } = await import('./handler.js');
     const handler = createHandler({ docClient: fakeDocClient(() => Promise.resolve({})) });

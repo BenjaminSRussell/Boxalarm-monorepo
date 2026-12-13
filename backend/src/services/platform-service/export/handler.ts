@@ -241,6 +241,11 @@ async function handleGet(
   if (!jobId) {
     return problemResponse(404, 'Export job not found', 'jobId is required.', traceId);
   }
+  // jobIds are minted by randomUUID() and never contain the pk delimiter, so one that
+  // does cannot name a job: report it as not found, not as a 503 outage.
+  if (jobId.includes('#')) {
+    return problemResponse(404, 'Export job not found', 'No export job with that id.', traceId);
+  }
 
   try {
     const docClient = getDynamoDocClient(deps.docClient);
